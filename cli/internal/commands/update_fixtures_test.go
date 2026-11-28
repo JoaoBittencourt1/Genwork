@@ -81,6 +81,7 @@ func newUpdateFixture(t *testing.T) *updateFixture {
 	}, "\n") + "\n"
 	writeTestFile(t, workspace.StackEnvFile(), env)
 	writeTestFile(t, workspace.VersionFile(), "0.5.0\n")
+	writeTestFile(t, filepath.Join(workspace.Root, "deploy", "Caddyfile"), ":8487 {}\n")
 	executable := filepath.Join(workspace.Root, "bin", "genwork")
 	writeTestFile(t, executable, "old binary")
 	runner := &fakeRunner{

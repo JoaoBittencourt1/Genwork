@@ -78,9 +78,9 @@ func TestCheckingAModuleInstallsItWithItsRequirements(t *testing.T) {
 		"ps --status running --services",
 		"restart gateway",
 	})
-	caddyfile, _ := os.ReadFile(workspace.GatewayConfigFile())
-	if !strings.Contains(string(caddyfile), "{$REPORTS_UPSTREAM}") || workspace.StackEnvValue("REPORTS_DB_PASSWORD") == "" {
-		t.Errorf("Caddyfile = %s", caddyfile)
+	gateway, _ := os.ReadFile(workspace.GatewayConfigFile())
+	if !strings.Contains(string(gateway), "${REPORTS_UPSTREAM}") || workspace.StackEnvValue("REPORTS_DB_PASSWORD") == "" {
+		t.Errorf("gateway config = %s", gateway)
 	}
 }
 
@@ -133,9 +133,9 @@ func TestUncheckingAModuleUninstallsItAndDeletesItsData(t *testing.T) {
 	if installedModules(t, workspace).IsInstalled("gentasks") || workspace.StackEnvValue("GENTASKS_DB_PASSWORD") != "" {
 		t.Error("the module must leave the installation and its credentials must be cleared")
 	}
-	caddyfile, _ := os.ReadFile(workspace.GatewayConfigFile())
-	if strings.Contains(string(caddyfile), "gentasks") {
-		t.Errorf("Caddyfile still routes gentasks:\n%s", caddyfile)
+	gateway, _ := os.ReadFile(workspace.GatewayConfigFile())
+	if strings.Contains(string(gateway), "gentasks") {
+		t.Errorf("gateway config still routes gentasks:\n%s", gateway)
 	}
 }
 

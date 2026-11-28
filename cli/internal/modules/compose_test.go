@@ -10,10 +10,13 @@ import (
 )
 
 type composeService struct {
-	Image     string         `yaml:"image"`
-	Build     *composeBuild  `yaml:"build"`
-	Profiles  []string       `yaml:"profiles"`
-	DependsOn map[string]any `yaml:"depends_on"`
+	Image       string            `yaml:"image"`
+	Build       *composeBuild     `yaml:"build"`
+	Profiles    []string          `yaml:"profiles"`
+	DependsOn   map[string]any    `yaml:"depends_on"`
+	Volumes     []string          `yaml:"volumes"`
+	Environment map[string]string `yaml:"environment"`
+	Entrypoint  []string          `yaml:"entrypoint"`
 }
 
 type composeBuild struct {
@@ -96,6 +99,10 @@ func TestBaseComposeFileRunsPublishedImagesOnly(t *testing.T) {
 	if _, found := compose.Services["mailpit"]; found {
 		t.Error("the mail catcher is a development service")
 	}
+	gateway := compose.Services["gateway"]
+	if !slices.Contains(gateway.Volumes, "./nginx-gateway.conf.template:/etc/nginx/templates/gateway.conf.template:ro") {
+		t.Errorf("gateway volumes = %v", gateway.Volumes)
+	}
 }
 
 func TestDevComposeFileBuildsEveryGenworkImageWithThePlatformVersion(t *testing.T) {
@@ -118,8 +125,15 @@ func TestDevComposeFileBuildsEveryGenworkImageWithThePlatformVersion(t *testing.
 			t.Errorf("service %q dev image = %q; a dev build must never overwrite a release tag", name, override.Image)
 		}
 	}
-	if gateway := dev.Services["gateway"]; gateway.Build != nil || !strings.HasPrefix(gateway.Image, "caddy:") {
-		t.Errorf("the dev gateway runs plain Caddy, since Vite serves the web app: %+v", gateway)
+	gateway := dev.Services["gateway"]
+	if gateway.Build != nil || gateway.Image != "nginx:stable-alpine" {
+		t.Errorf("the dev gateway runs plain nginx, since Vite serves the web app: %+v", gateway)
+	}
+	if gateway.Environment["NGINX_ENVSUBST_FILTER"] != "_UPSTREAM$$|^GATEWAY_PORT$$" {
+		t.Errorf("dev gateway envsubst filter = %q", gateway.Environment["NGINX_ENVSUBST_FILTER"])
+	}
+	if !strings.Contains(strings.Join(gateway.Entrypoint, " "), "rm -f /etc/nginx/conf.d/default.conf") {
+		t.Errorf("the dev gateway must drop nginx's default server: %v", gateway.Entrypoint)
 	}
 	if _, found := dev.Services["mailpit"]; !found {
 		t.Error("the dev override runs the mail catcher")

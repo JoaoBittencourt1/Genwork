@@ -30,9 +30,9 @@ Go phases follow rule 47's order (test → migration → model → repository �
 
 ## 2. Phase 2 — release images and artifacts
 
-- [x] 2.1 Write tests: the compose files render with `GENWORK_VERSION` set and fail loudly without it; the Caddyfile renderer emits `/mcp`, the protected-resource route before `/.well-known/*`, and the SPA catch-all with `try_files` and cache headers; `install.sh` rendering takes the repository from the environment; bundle assembly contains only the files in the spec
+- [x] 2.1 Write tests: the compose files render with `GENWORK_VERSION` set and fail loudly without it; the gateway renderer emits `/mcp`, the protected-resource route before `/.well-known/`, and the SPA catch-all with `try_files` and cache headers; `install.sh` rendering takes the repository from the environment; bundle assembly contains only the files in the spec
 - [x] 2.2 Rewrite `deploy/docker-compose.yml` to use images (`GENWORK_IMAGE_REGISTRY`, `GENWORK_VERSION`), add `deploy/docker-compose.dev.yml` with `build:` and Mailpit, and add the new keys to `.env.example` (rules 1–3)
-- [x] 2.3 Add `deploy/gateway/Dockerfile` (Node build stage, Caddy runtime with `/srv/web`) and update the Caddyfile template
+- [x] 2.3 Add `deploy/gateway/Dockerfile` (Node build stage, nginx runtime with `/srv/web`) and the gateway config template
 - [x] 2.4 Make the core, module, and CLI Dockerfiles cross-compile with `BUILDPLATFORM` and take `ARG VERSION`
 - [x] 2.5 Add `make release-images` and `make release-artifacts` (binaries, bundle, rendered `install.sh`, `checksums.txt`)
 - [x] 2.6 Add `.github/workflows/release.yml` (tag matches `VERSION`, gates, GHCR login, make targets, `gh release create`)

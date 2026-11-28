@@ -90,14 +90,14 @@ func writeGatewayConfig(workspace Workspace, catalog modules.ModuleCatalog, conf
 			installed = append(installed, moduleManifest)
 		}
 	}
-	rendered, err := modules.RenderCaddyfile(installed)
+	rendered, err := modules.RenderGatewayConfig(installed)
 	if err != nil {
 		return err
 	}
 	if err := os.WriteFile(workspace.GatewayConfigFile(), rendered, 0o644); err != nil {
 		return fmt.Errorf("write %s: %w", workspace.GatewayConfigFile(), err)
 	}
-	return nil
+	return workspace.removeRetiredGatewayConfig()
 }
 
 func (setup *moduleSetup) restartGatewayIfRunning() error {

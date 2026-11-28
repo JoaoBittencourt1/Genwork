@@ -53,6 +53,12 @@ func TestUpdateSwapsTheDeployFilesAndKeepsTheConfiguration(t *testing.T) {
 			t.Errorf("%s must be kept, got %q", path, got)
 		}
 	}
+	if fixture.installation.readFile(t, "deploy/Caddyfile") != "" {
+		t.Error("a successful update must remove the stale Caddyfile")
+	}
+	if gateway := fixture.installation.readFile(t, "deploy/nginx-gateway.conf.template"); !strings.Contains(gateway, "location /api/core/") {
+		t.Errorf("gateway config = %q", gateway)
+	}
 	if _, err := os.Stat(filepath.Join(fixture.installation.root, ".genwork", "staging")); err == nil {
 		t.Error("the staging directory must be removed after a successful update")
 	}

@@ -40,11 +40,11 @@ A release SHALL publish:
 - **THEN** `checksums.txt` lists one SHA-256 for each binary archive, the deploy bundle, and `install.sh`
 
 ### Requirement: Deploy bundle layout
-The deploy bundle SHALL contain only what a server needs to run the release, laid out like the repository: `VERSION`, `deploy/docker-compose.yml`, `deploy/.env.example`, and `modules/<id>/module.yaml` for every module. It SHALL NOT contain source code, the development compose override, or web sources.
+The deploy bundle SHALL contain only what a server needs to run the release, laid out like the repository: `VERSION`, `deploy/docker-compose.yml`, `deploy/.env.example`, `deploy/nginx-gateway.conf.template`, and `modules/<id>/module.yaml` for every module. It SHALL NOT contain source code, the development compose override, or web sources. Install and update rewrite the gateway file for the modules that installation runs.
 
 #### Scenario: Bundle content
 - **WHEN** the deploy bundle of `v0.5.0` is extracted
-- **THEN** it contains `VERSION` with `0.5.0`, the base compose file referencing images tagged `0.5.0`, the env example, and one manifest per module, and nothing else
+- **THEN** it contains `VERSION` with `0.5.0`, the base compose file referencing images tagged `0.5.0`, the env example, `deploy/nginx-gateway.conf.template`, and one manifest per module, and nothing else
 
 ### Requirement: The gateway serves the web app
 In a release installation, the gateway SHALL serve the built web app on every path that no API, `/.well-known`, or `/mcp` route claims, answering with `index.html` for paths that match no file so client-side routes load. `index.html` SHALL be served with `Cache-Control: no-cache`, and hashed assets SHALL be served as immutable. `/internal/*` SHALL keep answering `404`.

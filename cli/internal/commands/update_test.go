@@ -120,9 +120,12 @@ func TestUpdateAddsTheNewReleasesKeysAndKeepsEveryValue(t *testing.T) {
 			t.Errorf("%s = %q, want it kept", name, fixture.workspace.StackEnvValue(name))
 		}
 	}
-	caddyfile, _ := os.ReadFile(fixture.workspace.GatewayConfigFile())
-	if !strings.Contains(string(caddyfile), "handle /api/gentasks/v1/*") {
-		t.Errorf("the gateway routes must be rendered again: %s", caddyfile)
+	gateway, _ := os.ReadFile(fixture.workspace.GatewayConfigFile())
+	if !strings.Contains(string(gateway), "location /api/gentasks/v1/") {
+		t.Errorf("the gateway routes must be rendered again: %s", gateway)
+	}
+	if _, err := os.Stat(filepath.Join(fixture.workspace.Root, "deploy", "Caddyfile")); !os.IsNotExist(err) {
+		t.Errorf("the update must remove the stale Caddyfile: %v", err)
 	}
 }
 
@@ -178,6 +181,9 @@ func TestUpdateRollsBackAFailedMigration(t *testing.T) {
 	}
 	if content, _ := os.ReadFile(fixture.workspace.VersionFile()); string(content) != "0.5.0\n" {
 		t.Errorf("VERSION = %q", content)
+	}
+	if content, err := os.ReadFile(filepath.Join(fixture.workspace.Root, "deploy", "Caddyfile")); string(content) != ":8487 {}\n" || err != nil {
+		t.Errorf("a failed update must put the Caddyfile back: %q, %v", content, err)
 	}
 }
 

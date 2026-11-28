@@ -17,7 +17,11 @@ import (
 const maxBundleFileBytes = 4 << 20
 
 // snapshotFiles are the deploy files a swap replaces or regenerates; module manifests are snapshotted as a whole.
-var snapshotFiles = []string{"VERSION", "deploy/docker-compose.yml", "deploy/.env.example", "deploy/.env", "deploy/Caddyfile"}
+var snapshotFiles = []string{"VERSION", "deploy/docker-compose.yml", "deploy/.env.example", "deploy/.env", "deploy/nginx-gateway.conf.template"}
+
+// retiredGatewayConfig is the Caddy file this release replaces. It is snapshotted with the deploy files and removed
+// on swap, so a failed update puts it back and a successful one does not leave it for the next start to mount.
+const retiredGatewayConfig = "deploy/Caddyfile"
 
 // extractBundle writes only regular files of the bundle layout, so a crafted archive cannot write outside it.
 func extractBundle(archivePath, destination string) error {
@@ -92,7 +96,10 @@ func snapshotDeployFiles(root, snapshot string) error {
 	if err != nil {
 		return err
 	}
-	for _, path := range append(append([]string{}, snapshotFiles...), manifests...) {
+	paths := append([]string{}, snapshotFiles...)
+	paths = append(paths, manifests...)
+	paths = append(paths, retiredGatewayConfig)
+	for _, path := range paths {
 		if err := copyFile(filepath.Join(root, filepath.FromSlash(path)), filepath.Join(snapshot, filepath.FromSlash(path))); err != nil {
 			if errors.Is(err, os.ErrNotExist) {
 				continue
@@ -116,6 +123,14 @@ func swapDeployFiles(stagedRoot, root string) error {
 		if err := copyFile(filepath.Join(stagedRoot, filepath.FromSlash(path)), filepath.Join(root, filepath.FromSlash(path))); err != nil {
 			return fmt.Errorf("install %s: %w", path, err)
 		}
+	}
+	return removeRetiredGatewayConfig(root)
+}
+
+func removeRetiredGatewayConfig(root string) error {
+	err := os.Remove(filepath.Join(root, filepath.FromSlash(retiredGatewayConfig)))
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("remove %s: %w", retiredGatewayConfig, err)
 	}
 	return nil
 }
@@ -146,7 +161,7 @@ func restoreDeployFiles(snapshot, root string) error {
 	})
 }
 
-// copyFile rewrites the target in place, keeping its inode: the gateway bind-mounts deploy/Caddyfile.
+// copyFile rewrites the target in place, keeping its inode: the gateway bind-mounts deploy/nginx-gateway.conf.template.
 func copyFile(source, target string) error {
 	input, err := os.Open(source)
 	if err != nil {

@@ -228,6 +228,7 @@ jobs:
         with:
           go-version-file: cli/go.mod
           cache-dependency-path: cli/go.sum
+      - run: sudo apt-get update && sudo apt-get install -y nginx
       - run: make lint-cli
       - run: make test-cli
       - run: make build-cli

@@ -2,11 +2,11 @@
 
 State after the `gentasks-module` change:
 - `deploy/docker-compose.yml` lists the gentasks services unconditionally, and the gateway `depends_on` gentasks.
-- `deploy/Caddyfile` is committed with a hand-written gentasks route.
+- `deploy/nginx-gateway.conf.template` is generated with a gentasks route.
 - The CLI provisions databases from a hard-coded `moduleDatabases` list.
 - Core stores `modules.enabled`, sets it to `true` on first registration, and never changes it afterwards. Capabilities list only enabled modules.
 - The CLI already runs core subcommands inside the core container (`core admin create`), can check that core is running (`ensureCoreIsRunning`), and sends psql scripts over stdin.
-- The gateway runs Caddy with `admin off`, so its configuration cannot be hot-reloaded.
+- The gateway runs nginx from a rendered config file, so a module change restarts it rather than reloading in place.
 
 See `proposal.md` for the motivation.
 
@@ -53,13 +53,13 @@ cli/internal/modules/           pure logic: no docker, no cobra, no terminal
   installation.go               InstallationConfig: read/write deploy/genwork.yaml (atomic write)
   plan.go                       PlanSelection(catalog, installed, checked) → SelectionPlan or error
   naming.go                     ModuleConventions: profile, services, role/schema, env names from the id
-  gateway.go                    RenderCaddyfile(installed manifests) → bytes; core routes embedded
+  gateway.go                    RenderGatewayConfig(installed manifests) → bytes; core routes embedded
 cli/internal/commands/
   modules.go                    `genwork modules`: checklist → plan → summary → confirm → apply
   module_selector.go            ModuleSelector interface; huh implementation (checklist + confirmation)
   module_changes.go             installModule / uninstallModule steps over the runner
   provisioning.go               provision and deprovision any module, by convention
-  stack.go                      first-run checklist, profiles of installed modules, Caddyfile rendering
+  stack.go                      first-run checklist, profiles of installed modules, gateway config rendering
 ```
 
 `commands` depends on small interfaces for the runner, the selector, and terminal detection, so tests use fakes and never call Docker (rule 25).
@@ -97,12 +97,12 @@ The plan is pure and fully unit-tested. The command layer only renders and appli
 | 1. add to file | 1. `rm -s -f <id> <id>-migrate` |
 | 2. ensure `.env` secrets | 2. `core module disable <id>` |
 | 3. `up -d --wait postgres` + provision | 3. deprovision: `DROP SCHEMA IF EXISTS <id> CASCADE; DROP ROLE IF EXISTS <id>` over psql stdin |
-| 4. render Caddyfile | 4. clear its two `.env` values |
+| 4. render the gateway config | 4. clear its two `.env` values |
 | 5. `--profile <installed…> up -d --build <id>-migrate <id>` | 5. remove from file |
-| 6. `core module enable <id>` | 6. render Caddyfile |
+| 6. `core module enable <id>` | 6. render the gateway config |
 | 7. `restart gateway` | 7. `restart gateway` |
 
-The gateway restart and the Caddyfile rendering run once after the whole plan, not once per module. `core module …` runs through `ensureCoreIsRunning` plus `exec`.
+The gateway restart and the gateway-config rendering run once after the whole plan, not once per module. `core module …` runs through `ensureCoreIsRunning` plus `exec`.
 
 Uninstall is the only place in the platform where module data is physically deleted. It is the explicit, confirmed action rule 56 describes, and the documented exception to rule 22.
 
@@ -129,15 +129,15 @@ Before starting services, `up` and `api` load the installation config. If the fi
 
 They then start the stack with one `--profile` per installed module. `db` does not ask, because it starts only Postgres. `down` passes `--profile "*"`.
 
-### 10. Generated Caddyfile
+### 10. Generated gateway config
 
-The template is embedded in the CLI and holds the global options, the `/internal/*` block, and the core routes. One `handle <apiPrefix>/* { reverse_proxy {$<ID>_UPSTREAM} }` block is added per installed module, sorted by id. The file is written atomically, and `deploy/Caddyfile` and `deploy/genwork.yaml` go into `.gitignore`.
+The template is embedded in the CLI and holds the core routes and the `/internal/` block. One `location <apiPrefix>/` block is added per installed module, sorted by id, proxying to `${<ID>_UPSTREAM}`. The file is rewritten in place, and `deploy/nginx-gateway.conf.template` and `deploy/genwork.yaml` go into `.gitignore`.
 
-The gateway is restarted rather than reloaded, because `admin off` keeps Caddy's admin API closed. A restart takes about a second and is acceptable locally.
+The gateway is restarted rather than reloaded. A restart takes about a second and is acceptable locally.
 
 ### 11. Compose profiles and consistency test
 
-The gentasks services get `profiles: ["gentasks"]`, and the gateway's `depends_on: gentasks` is removed, because compose refuses to start a service that depends on one in an inactive profile. A CLI test parses `deploy/docker-compose.yml` and checks every catalog module against decision 4. It also checks that no service outside a module's profile depends on a module service. That test replaces the gentasks test that read the committed Caddyfile.
+The gentasks services get `profiles: ["gentasks"]`, and the gateway's `depends_on: gentasks` is removed, because compose refuses to start a service that depends on one in an inactive profile. A CLI test parses `deploy/docker-compose.yml` and checks every catalog module against decision 4. It also checks that no service outside a module's profile depends on a module service. That test replaces the gentasks test that read a committed gateway config.
 
 ### 12. Core subcommands (rules 52, 82)
 
@@ -158,7 +158,7 @@ The gentasks services get `profiles: ["gentasks"]`, and the gateway's `depends_o
 
 1. The core phase ships first and changes no behavior on its own.
 2. The CLI phases ship next.
-3. The deploy phase puts gentasks behind its profile and stops committing the Caddyfile.
+3. The deploy phase puts gentasks behind its profile and stops committing the gateway config.
 4. On the next `genwork up`, developers check gentasks in the first-run checklist. Their data is reused.
 
 Rollback: revert the deploy phase to get the unconditional services back. The core subcommands are harmless when unused.

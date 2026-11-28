@@ -20,12 +20,19 @@ func TestWriteDeployBundleCarriesOnlyWhatAServerNeeds(t *testing.T) {
 
 	entries := readArchive(t, bundle)
 	names := slices.Sorted(maps.Keys(entries))
-	expected := []string{"VERSION", "deploy/.env.example", "deploy/docker-compose.yml", "modules/genmonitor/module.yaml", "modules/gentasks/module.yaml"}
+	expected := []string{"VERSION", "deploy/.env.example", "deploy/docker-compose.yml", "deploy/nginx-gateway.conf.template", "modules/genmonitor/module.yaml", "modules/gentasks/module.yaml"}
 	if !slices.Equal(names, expected) {
 		t.Errorf("bundle = %v, want %v", names, expected)
 	}
 	if entries["VERSION"] != "0.5.0\n" || entries["modules/gentasks/module.yaml"] != "id: gentasks\n" {
 		t.Errorf("entries = %v", entries)
+	}
+	gateway := entries["deploy/nginx-gateway.conf.template"]
+	if !strings.Contains(gateway, "location /api/core/") || strings.Contains(gateway, "[[") {
+		t.Errorf("gateway config = %q", gateway)
+	}
+	if _, leaked := entries["deploy/Caddyfile"]; leaked {
+		t.Error("the bundle must not ship a Caddyfile")
 	}
 }
 
@@ -100,12 +107,12 @@ func TestRunRejectsUnknownOrIncompleteCommands(t *testing.T) {
 }
 
 func TestIsBundlePathAcceptsOnlyTheBundleLayout(t *testing.T) {
-	for _, path := range []string{"VERSION", "deploy/docker-compose.yml", "deploy/.env.example", "modules/gentasks/module.yaml"} {
+	for _, path := range []string{"VERSION", "deploy/docker-compose.yml", "deploy/.env.example", "deploy/nginx-gateway.conf.template", "modules/gentasks/module.yaml"} {
 		if !IsBundlePath(path) {
 			t.Errorf("%s belongs in the bundle", path)
 		}
 	}
-	for _, path := range []string{"deploy/.env", "deploy/docker-compose.dev.yml", "../VERSION", "/VERSION", "modules/gentasks/go.mod", "modules/../module.yaml", "core/main.go"} {
+	for _, path := range []string{"deploy/.env", "deploy/Caddyfile", "deploy/docker-compose.dev.yml", "../VERSION", "/VERSION", "modules/gentasks/go.mod", "modules/../module.yaml", "core/main.go"} {
 		if IsBundlePath(path) {
 			t.Errorf("%s must not be in the bundle", path)
 		}

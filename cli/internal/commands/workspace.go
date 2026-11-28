@@ -66,7 +66,16 @@ func (workspace Workspace) InstallationFile() string {
 	return filepath.Join(workspace.Root, "deploy", "genwork.yaml")
 }
 func (workspace Workspace) GatewayConfigFile() string {
-	return filepath.Join(workspace.Root, "deploy", "Caddyfile")
+	return filepath.Join(workspace.Root, "deploy", "nginx-gateway.conf.template")
+}
+
+// removeRetiredGatewayConfig drops the Caddy file this release replaces. A missing file is the steady state.
+func (workspace Workspace) removeRetiredGatewayConfig() error {
+	path := filepath.Join(workspace.Root, "deploy", "Caddyfile")
+	if err := os.Remove(path); err != nil && !errors.Is(err, os.ErrNotExist) {
+		return fmt.Errorf("remove %s: %w", path, err)
+	}
+	return nil
 }
 func (workspace Workspace) WebDir() string     { return filepath.Join(workspace.Root, "web") }
 func (workspace Workspace) WebEnvFile() string { return filepath.Join(workspace.Root, "web", ".env") }

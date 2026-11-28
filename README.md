@@ -31,7 +31,7 @@ curl -fsSL https://github.com/JoaoBittencourt1/Genwork/releases/latest/download/
 
 Then create the first administrator with `GENWORK_HOME=/opt/genwork genwork auth`. Set `GENWORK_HOME` in your shell profile to run `genwork` from any directory.
 
-The gateway listens on `127.0.0.1:${GATEWAY_PORT}` (8487) and serves the web app, the APIs, and `/mcp`. Put your HTTPS reverse proxy in front of it, and make `GENWORK_PUBLIC_URL` the HTTPS address people open.
+The nginx gateway listens on `127.0.0.1:${GATEWAY_PORT}` (8487) and serves the web app, the APIs, and `/mcp`. Put your HTTPS reverse proxy in front of it, and make `GENWORK_PUBLIC_URL` the HTTPS address people open.
 
 **Moving from a clone of the repository** (e.g. an existing staging server): run `genwork down` in the clone, then install with `--from-checkout`, which keeps the clone's `deploy/.env` (every secret) and module choice and reuses the same database volume:
 
@@ -89,7 +89,7 @@ Then, from anywhere inside the repository:
 | `genwork down` | Stops the containers; data is kept |
 | `genwork version` | Prints the version of the CLI |
 
-The first `genwork up`, `db`, `api`, or `web` creates `deploy/.env` (with a new JWT signing key) and `web/.env` from their examples. The first `genwork up` or `api` also shows the module checklist; the choice is saved in `deploy/genwork.yaml` and can be changed any time with `genwork modules`. `deploy/genwork.yaml` and `deploy/Caddyfile` are generated for each installation and are not committed. In a clone, `genwork` adds `deploy/docker-compose.dev.yml`, which builds every image from source as `genwork-<name>:dev` and runs Mailpit; `deploy/docker-compose.yml` alone runs the published images of `VERSION`.
+The first `genwork up`, `db`, `api`, or `web` creates `deploy/.env` (with a new JWT signing key) and `web/.env` from their examples. The first `genwork up` or `api` also shows the module checklist; the choice is saved in `deploy/genwork.yaml` and can be changed any time with `genwork modules`. `deploy/genwork.yaml` and `deploy/nginx-gateway.conf.template` are generated for each installation and are not committed. In a clone, `genwork` adds `deploy/docker-compose.dev.yml`, which builds every image from source as `genwork-<name>:dev` and runs Mailpit; `deploy/docker-compose.yml` alone runs the published images of `VERSION`.
 
 | Service | URL |
 | --- | --- |

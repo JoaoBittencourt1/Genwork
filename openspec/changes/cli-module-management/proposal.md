@@ -29,7 +29,7 @@ Every module is hard-wired into the local stack today: `genwork up` always start
 - **Core:** new subcommands `core module enable <id>` and `core module disable <id>` set the state that the capabilities endpoint publishes. The CLI runs them inside the core container, the same way it runs `core admin create`. Uninstall uses `disable`. Install uses `enable`, so a module that was uninstalled and later reinstalled is published again.
 - **Installation config:** a new `deploy/genwork.yaml`, written only by the CLI, records that modules were chosen and which are installed. It is specific to the installation and is not committed.
 - **Compose:** each module's services belong to a compose profile named after the module. The CLI starts the stack with the profiles of installed modules only.
-- **Gateway:** the CLI generates `deploy/Caddyfile` from the core routes plus the `apiPrefix` of every installed module, and the file is no longer committed.
+- **Gateway:** the CLI generates `deploy/nginx-gateway.conf.template` from the core routes plus the `apiPrefix` of every installed module, and the file is no longer committed.
 - **Database provisioning:** provisioning becomes generic. Every installed module gets its role, schema, and secrets by convention from its id, instead of the gentasks-only list.
 - **BREAKING (local setup):** on an existing checkout, the next `genwork up` shows the first-run checklist. Checking gentasks reuses its existing schema, role, and data.
 
@@ -62,8 +62,8 @@ _(none in `openspec/specs/`: the gateway and provisioning requirements this chan
 
 ## Impact
 
-- **Code:** new in the CLI: `cli/internal/modules` (catalog, installation config, selection plan, naming conventions, Caddyfile rendering), the `genwork modules` command, and the first-run step in `up`/`api`. Generic provisioning and deprovisioning replace the gentasks-only list. New in core: `core/internal/command` gains `module enable|disable`, and the `modules` service and repository gain a method that sets the enabled state.
-- **Deploy:** gentasks services move under a `gentasks` profile, and the gateway no longer `depends_on` gentasks. `deploy/Caddyfile` and `deploy/genwork.yaml` are generated and gitignored. The gentasks test that read the committed Caddyfile is replaced by a CLI test.
+- **Code:** new in the CLI: `cli/internal/modules` (catalog, installation config, selection plan, naming conventions, gateway config rendering), the `genwork modules` command, and the first-run step in `up`/`api`. Generic provisioning and deprovisioning replace the gentasks-only list. New in core: `core/internal/command` gains `module enable|disable`, and the `modules` service and repository gain a method that sets the enabled state.
+- **Deploy:** gentasks services move under a `gentasks` profile, and the gateway no longer `depends_on` gentasks. `deploy/nginx-gateway.conf.template` and `deploy/genwork.yaml` are generated and gitignored. The gentasks test that read a committed gateway config is replaced by a CLI test.
 - **Dependencies:** the CLI adds `github.com/charmbracelet/huh` (checklist and confirmation) and uses `sdk/go/manifest` through a `replace` directive, so `module.yaml` is parsed in one place only (rule 6).
 - **Configuration:** module variables follow one convention from the module id: `<ID>_DB_PASSWORD`, `<ID>_DATABASE_URL`, `<ID>_UPSTREAM`. Those for gentasks already exist.
 - **Build/CI:** CLI CI also runs when `sdk/**`, `modules/*/module.yaml`, or `deploy/docker-compose.yml` change.

@@ -3,7 +3,7 @@
 See proposal.md for the motivation. The current state that shapes the design:
 
 - **Versions are scattered.** Core gets `command.Version` through ldflags (default `dev`). Each `module.yaml` declares its own version (gentasks `0.4.0`, genmonitor `0.1.0`), and the SDK parses it with `KnownFields(true)` and strict semver. Core's module registry parses registered versions with `semver.MustParse`. `genwork-mcp` has a constant `0.1.0`. There are no git tags and no releases.
-- **The stack is development-only.** `deploy/docker-compose.yml` has `build:` on every Go service, tags images `:dev`, and runs Mailpit. The CLI finds its workspace by walking up to `deploy/docker-compose.yml`, reads the module catalog from `modules/*/module.yaml`, and renders `deploy/Caddyfile` from it. The gateway answers `404` for anything that is not `/api/core`, a module prefix, or `/.well-known`. The web app is served only by Vite.
+- **The stack is development-only.** `deploy/docker-compose.yml` has `build:` on every Go service, tags images `:dev`, and runs Mailpit. The CLI finds its workspace by walking up to `deploy/docker-compose.yml`, reads the module catalog from `modules/*/module.yaml`, and renders `deploy/nginx-gateway.conf.template` from it. The gateway answers `404` for anything that is not `/api/core`, a module prefix, or `/.well-known`. The web app is served only by Vite.
 - **MCP is local.** `genwork-mcp` serves stdio only. It signs in as a `native` session and calls the gateway through an `AuthorizedAPIClient` fed by an `AccessTokenSource`. Its go-sdk (v1.8.0) already ships `auth.RequireBearerToken`, `auth.ProtectedResourceMetadataHandler`, and a Streamable HTTP handler that binds each session to the `TokenInfo.UserID` that created it.
 - **Core already does most of what OAuth needs.** It issues Ed25519 JWTs (issuer = public URL, audience `genwork`, effective permissions, at most 15 minutes) and runs sessions with single-use refresh rotation and reuse revocation. Modules verify tokens with `sdk/go/tokens`.
 - **The repository is public**, so release assets and GHCR images can be read without credentials.
@@ -46,17 +46,15 @@ Alternatives considered:
 
 Alternative considered: a single file with both `image:` and `build:`. Rejected because `docker compose up` might build on a server, and a dev `up --build` would overwrite release tags.
 
-### 3. The gateway image carries the web bundle (rule 65; closes the gateway open decision in favor of Caddy)
-`deploy/gateway/Dockerfile` is multi-stage: Node runs `npm ci && npm run build` in a build stage, then the runtime stage copies `dist/` into `/srv/web` on `caddy:2.10-alpine`. No Node process runs in production.
+### 3. The gateway image carries the web bundle (rule 65; the gateway is nginx)
+`deploy/gateway/Dockerfile` is multi-stage: Node runs `npm ci && npm run build` in a build stage, then the runtime stage copies `dist/` into `/srv/web` on `nginx:stable-alpine`. No Node process runs in production. The image's entrypoint substitutes only `*_UPSTREAM` and `GATEWAY_PORT` into `deploy/nginx-gateway.conf.template`.
 
-The CLI-rendered Caddyfile gains three routes:
-- `/mcp` and `/mcp/*` go to `{$MCP_UPSTREAM}`.
-- `/.well-known/oauth-protected-resource*` also goes to `{$MCP_UPSTREAM}`. This route comes before `/.well-known/*`, so the MCP server owns its resource metadata (rule 7).
-- The catch-all serves `/srv/web` with `try_files {path} /index.html`, `Cache-Control: no-cache` on `index.html`, and immutable caching on `/assets/*`.
+The CLI-rendered gateway config routes:
+- `/mcp` and `/mcp/` go to `${MCP_UPSTREAM}`.
+- `/.well-known/oauth-protected-resource` also goes to `${MCP_UPSTREAM}`. This route is more specific than `/.well-known/`, so the MCP server owns its resource metadata (rule 7).
+- The catch-all serves `/srv/web` with `try_files $uri /index.html`, `Cache-Control: no-cache` on HTML, and immutable caching on `/assets/`.
 
-In development, the dev override keeps the plain Caddy image. `/srv/web` is empty there, so the catch-all answers `404` as it does today, and Vite serves the app and proxies `/api`, `/.well-known`, and now `/mcp`.
-
-Caddy has been the gateway since the module PRs. The constitution still lists the gateway as an open decision, so this change closes it, pending the developer's approval.
+In development, the dev override keeps the plain nginx image. `/srv/web` is empty there, so the catch-all answers `404` as it does today, and Vite serves the app and proxies `/api`, `/.well-known`, and `/mcp`.
 
 ### 4. Release workflow and make targets (rule 75)
 `.github/workflows/release.yml` runs on `v*.*.*` tags:
@@ -81,7 +79,7 @@ Release notes come from GitHub's generated notes over the merged PRs.
 The developer cuts a release in `RELEASING.md` order: a PR that bumps `VERSION`, then `git tag v<version> && git push origin v<version>`.
 
 ### 5. Workspaces: repository checkout or release installation
-`commands.Workspace` gains `Kind`: `repository` when `web/package.json` exists, otherwise `release`. `FindWorkspace` first honors `GENWORK_HOME`, then walks up from the current directory as today. Because the bundle mirrors the repository layout (`VERSION`, `deploy/`, `modules/*/module.yaml`), the module catalog, `.env` handling, and Caddyfile rendering work unchanged in both kinds. `EnsureEnvFiles` stops creating `web/.env` in a release installation. It upserts `GENWORK_HOME` in `deploy/.env` to the workspace's absolute path on every run, because the updater mounts that path (decision 8).
+`commands.Workspace` gains `Kind`: `repository` when `web/package.json` exists, otherwise `release`. `FindWorkspace` first honors `GENWORK_HOME`, then walks up from the current directory as today. Because the bundle mirrors the repository layout (`VERSION`, `deploy/`, `modules/*/module.yaml`), the module catalog, `.env` handling, and gateway-config rendering work unchanged in both kinds. `EnsureEnvFiles` stops creating `web/.env` in a release installation. It upserts `GENWORK_HOME` in `deploy/.env` to the workspace's absolute path on every run, because the updater mounts that path (decision 8).
 
 The release channel settings live in `.env.example`:
 - `GENWORK_RELEASE_REPOSITORY`;
@@ -114,10 +112,10 @@ The steps:
 2. **`pull`:** `docker compose -f <staged compose> pull` with `GENWORK_VERSION=<target>`. The running stack is untouched. A failure stops here with `rolledBack: false`.
 3. **`backup`:** `docker compose exec -T postgres pg_dump -Fc` into `backups/<timestamp>-<old version>.dump`.
 4. **`swap`:**
-   1. copy the current `deploy/docker-compose.yml`, `deploy/.env.example`, `deploy/.env`, `deploy/Caddyfile`, `VERSION`, and `modules/*/module.yaml` into `.genwork/previous/`;
+   1. copy the current `deploy/docker-compose.yml`, `deploy/.env.example`, `deploy/.env`, `deploy/nginx-gateway.conf.template`, `VERSION`, and `modules/*/module.yaml` into `.genwork/previous/`;
    2. copy the staged bundle over the installation, except `VERSION`;
    3. append new `.env` keys and fill secrets (existing `updateStackEnv` and `EnsureModuleSecrets`);
-   4. re-render the Caddyfile.
+   4. re-render the gateway config.
 5. **`migrate`:** `up -d --wait --wait-timeout 300 --remove-orphans` with every service except `updater`. The `*-migrate` services run before their dependents through `depends_on: service_completed_successfully`, so a failed migration fails the `up`.
 6. **`verify`:** poll `/.well-known/genwork` until it reports the target version, for up to 2 minutes. The updater uses `GATEWAY_INTERNAL_URL`. The host CLI uses `http://localhost:${GATEWAY_PORT}`, like `printEndpoints` does today.
 7. **Finish:** write `VERSION`, mark `succeeded`, and prune the backups to the newest five.
@@ -146,7 +144,7 @@ Every request needs `Authorization: Bearer <GENWORK_UPDATER_SECRET>`, compared w
 The image is `deploy/updater/Dockerfile`: `docker:<pinned>-cli`, which brings the Docker CLI and the compose plugin, plus the `genwork` binary.
 
 The compose service:
-- mounts `${DOCKER_SOCKET_PATH}` and `${GENWORK_HOME}:${GENWORK_HOME}`. The installation sits at the same absolute path inside and outside, so relative bind mounts that the compose client resolves (e.g. `./Caddyfile`) point at the right host paths;
+- mounts `${DOCKER_SOCKET_PATH}` and `${GENWORK_HOME}:${GENWORK_HOME}`. The installation sits at the same absolute path inside and outside, so relative bind mounts that the compose client resolves (e.g. `./nginx-gateway.conf.template`) point at the right host paths;
 - uses `env_file: .env`, with no `environment:` overrides (rule 2);
 - publishes no ports and has no gateway route;
 - restarts `unless-stopped`.
@@ -241,7 +239,7 @@ In this change:
 - **Rule 57:** the gateway also routes `/mcp` and the MCP resource metadata to the MCP server, and serves the web bundle on every other path.
 - **Rule 64:** the installer also installs from releases and updates installations.
 - **New rule 84:** only the updater mounts the Docker socket. It has no public route, accepts only core with the updater secret, and installs only checksum-verified releases of the configured channel.
-- **Open decisions:** the gateway entry is removed (Caddy).
+- **Open decisions:** the gateway entry is removed (nginx).
 - **The component table:** `cli/` also runs as the updater container.
 
 `README.md` gains install and update sections, and its "each component is versioned independently" sentence is replaced. `mcp/README.md` documents remote connection first. `RELEASING.md` is new.

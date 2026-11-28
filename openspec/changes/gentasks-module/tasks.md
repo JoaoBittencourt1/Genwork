@@ -10,7 +10,7 @@
 | 6 | gentasks labels API | 4 merged | 5, 7, 8, 9, 10 |
 | 7 | gentasks tasks API (create, read, update, move, archive, delete, assignee check) | 4 merged | 5, 6, 8, 9, 10 |
 | 8 | cli: secret generation and module database provisioning | — | 1–7, 10 |
-| 9 | deploy: Caddy gateway, gentasks services in compose, env examples, Vite proxy target | 4, 8 merged | 5, 6, 7, 10 |
+| 9 | deploy: nginx gateway, gentasks services in compose, env examples, Vite proxy target | 4, 8 merged | 5, 6, 7, 10 |
 | 10 | web logic: capabilities and gentasks `datasource/` + `domain/` (API stubbed with MSW) | — (contracts in specs) | 1–9 |
 | 11 | web UI: gentasks pages and components, sidebar entry, route guard, shadcn components, drag and drop, i18n, theme variables | 9, 10 merged | — |
 
@@ -92,10 +92,10 @@ Phases 1 and 2 add the core migrations `00005` and `00006` respectively. If phas
 - [x] 8.4 Run `make lint`, `make test`, `make build`
 - [ ] 8.5 Developer sign-off, then open PR
 
-## Phase 9 (branch: feat/deploy-caddy-gateway)
+## Phase 9 (branch: feat/deploy-nginx-gateway)
 
-- [x] 9.1 Write a gentasks test that asserts `deploy/Caddyfile` routes its manifest `apiPrefix`
-- [x] 9.2 Add `deploy/Caddyfile` (internal paths blocked, core and gentasks routes, `404` fallback) and the `gateway` service with `GATEWAY_PORT`
+- [x] 9.1 Write a gentasks test that asserts the gateway config routes its manifest `apiPrefix`
+- [x] 9.2 Add the gateway config (internal paths blocked, core and gentasks routes, `404` fallback) and the `gateway` service with `GATEWAY_PORT`
 - [x] 9.3 Add the `gentasks-migrate` and `gentasks` services (no host port), and the pinned compose network subnet used by `TRUSTED_PROXY_CIDRS`
 - [x] 9.4 Update `deploy/.env.example` and `web/.env.example` (gateway target) and the CLI endpoint printout (gateway URL)
 - [x] 9.5 Verify manually: `genwork up`, `/internal/*` → `404` through the gateway, capabilities list gentasks, `psql` as `gentasks` cannot read `core.users`
