@@ -8,5 +8,10 @@ RUN npm ci --no-audit --no-fund
 COPY web ./
 RUN npm run build
 
-FROM caddy:2.10-alpine
+# nginx serves the web app and routes the APIs. deploy/nginx-gateway.conf.template is rendered by the image's
+# entrypoint (envsubst, limited to the *_UPSTREAM variables and GATEWAY_PORT) into /etc/nginx/conf.d at every start.
+# $$ is Dockerfile's escape for a literal $, so the filter anchors survive the build.
+FROM nginx:stable-alpine
+RUN rm -f /etc/nginx/conf.d/default.conf
+ENV NGINX_ENVSUBST_FILTER="_UPSTREAM$$|^GATEWAY_PORT$$"
 COPY --from=web /src/web/dist /srv/web

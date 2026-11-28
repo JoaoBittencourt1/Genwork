@@ -9,7 +9,7 @@ The first real installation (staging) showed that Genwork has no product to inst
   - Tagging `v<VERSION>` runs a release workflow. It runs the gates, then publishes multi-arch images to GHCR:
     - core
     - every module
-    - the gateway: Caddy plus the built web bundle, so the gateway serves the SPA (rule 65)
+    - the gateway: nginx plus the built web bundle, so the gateway serves the SPA (rule 65)
     - the HTTP MCP server
     - the updater
 
@@ -57,7 +57,7 @@ The first real installation (staging) showed that Genwork has no product to inst
   - rule 57: the gateway also routes `/mcp` and serves the web bundle;
   - rule 64: the installer also installs and updates from releases;
   - new rule 84: only the updater touches the Docker socket;
-  - the open decision on gateway technology is closed in favor of Caddy, which the stack already uses (pending the developer's approval).
+  - the open decision on gateway technology is closed in favor of nginx.
 
 Components touched: **core** (OAuth, update relay, migrations), **sdk** (manifest version from the build), **modules** gentasks and genmonitor (version injection only), **cli** (install, update, updater, compose split, gateway routes), **mcp** (HTTP transport), **web** (home update card, assistant pages, login return), **deploy** and **CI** (images, release workflow). The native clients are not touched. The change spans components because releases, updates, and remote MCP only work end to end. The developer asked for a single PR. Work is still split into phases per component in tasks.md, as an exception to rules 42, 44, and 46 that the developer has to approve.
 
@@ -94,9 +94,9 @@ None. No capability has been archived into `openspec/specs/` yet.
   - new `docker-compose.dev.yml` keeps `build:` and Mailpit;
   - new services `mcp` and `updater`;
   - new `.env.example` keys: release channel, updater secret, `GENWORK_HOME`, MCP address;
-  - new `deploy/gateway/Dockerfile`: Caddy plus the web bundle.
+  - new `deploy/gateway/Dockerfile`: nginx plus the web bundle.
 - `.github/workflows/release.yml` (new). New make targets build the release artifacts and images.
-- `cli/`: `install`, `update`, and `updater` commands, a release client (GitHub API plus downloads with checksum verification), workspace kinds (repository and release installation, found through `GENWORK_HOME`), and Caddyfile routes for `/mcp` and the SPA.
+- `cli/`: `install`, `update`, and `updater` commands, a release client (GitHub API plus downloads with checksum verification), workspace kinds (repository and release installation, found through `GENWORK_HOME`), and gateway routes for `/mcp` and the SPA.
 - `core/`:
   - migrations for `core.system.update` and the OAuth tables (`oauth_clients`, `oauth_authorization_codes`, the `oauth` session client type);
   - new features `internal/updates` and `internal/oauth`;

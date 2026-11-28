@@ -62,9 +62,9 @@ func TestAPIStartsInstalledModulesWithTheirProfiles(t *testing.T) {
 		"ps --status running --services",
 		"restart gateway",
 	})
-	caddyfile, _ := os.ReadFile(workspace.GatewayConfigFile())
-	if !strings.Contains(string(caddyfile), "handle /api/gentasks/v1/* {") || strings.Contains(string(caddyfile), "reports") {
-		t.Errorf("Caddyfile = %s", caddyfile)
+	gateway, _ := os.ReadFile(workspace.GatewayConfigFile())
+	if !strings.Contains(string(gateway), "location /api/gentasks/v1/ { set $upstream ${GENTASKS_UPSTREAM}; proxy_pass $upstream; }") || strings.Contains(string(gateway), "reports") {
+		t.Errorf("gateway config = %s", gateway)
 	}
 	if workspace.StackEnvValue("GENTASKS_DB_PASSWORD") == "" {
 		t.Error("the installed module needs its database password")

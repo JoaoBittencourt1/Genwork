@@ -11,11 +11,17 @@ import (
 	"regexp"
 	"slices"
 	"time"
+
+	"github.com/JoaoBittencourt1/Genwork/cli/internal/modules"
 )
+
+// gatewayConfigBundlePath is rendered into the bundle (no module routes yet). Install and update rewrite it for the
+// installation's modules; it is not committed because those routes differ per server.
+const gatewayConfigBundlePath = "deploy/nginx-gateway.conf.template"
 
 // bundleFiles plus every modules/<id>/module.yaml is everything a server needs to run a release, laid out like the
 // repository (spec "Deploy bundle layout").
-var bundleFiles = []string{"VERSION", "deploy/docker-compose.yml", "deploy/.env.example"}
+var bundleFiles = []string{"VERSION", "deploy/docker-compose.yml", "deploy/.env.example", gatewayConfigBundlePath}
 
 var manifestPathPattern = regexp.MustCompile(`^modules/[a-z][a-z0-9-]{1,39}/module\.yaml$`)
 
@@ -62,9 +68,9 @@ func WriteDeployBundle(repositoryRoot, destination string) (err error) {
 }
 
 func addBundleFile(archive *tar.Writer, repositoryRoot, path string) error {
-	content, err := os.ReadFile(filepath.Join(repositoryRoot, filepath.FromSlash(path)))
+	content, err := bundleFileContent(repositoryRoot, path)
 	if err != nil {
-		return fmt.Errorf("read %s for the deploy bundle: %w", path, err)
+		return err
 	}
 	header := &tar.Header{Name: path, Mode: 0o644, Size: int64(len(content)), ModTime: time.Unix(0, 0), Typeflag: tar.TypeReg}
 	if err := archive.WriteHeader(header); err != nil {
@@ -74,4 +80,19 @@ func addBundleFile(archive *tar.Writer, repositoryRoot, path string) error {
 		return fmt.Errorf("add %s to the deploy bundle: %w", path, err)
 	}
 	return nil
+}
+
+func bundleFileContent(repositoryRoot, path string) ([]byte, error) {
+	if path == gatewayConfigBundlePath {
+		rendered, err := modules.RenderGatewayConfig(nil)
+		if err != nil {
+			return nil, fmt.Errorf("render %s for the deploy bundle: %w", path, err)
+		}
+		return rendered, nil
+	}
+	content, err := os.ReadFile(filepath.Join(repositoryRoot, filepath.FromSlash(path)))
+	if err != nil {
+		return nil, fmt.Errorf("read %s for the deploy bundle: %w", path, err)
+	}
+	return content, nil
 }

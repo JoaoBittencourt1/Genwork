@@ -14,7 +14,7 @@ Genwork has a core but no modules yet, so the platform cannot do the work it exi
   - **Columns:** create, rename, reorder, and delete. A column that still holds tasks cannot be deleted, and neither can a board's last column.
   - **Labels:** created per board with a name and a color from a fixed palette. They can be renamed, recolored, and deleted.
   - **Tasks (cards):** title, description, optional assignee (a core user), labels, and urgency. Urgency is one of five values: `none`, `low`, `medium`, `high`, `urgent`. Tasks can be moved within a column and between columns, archived and restored, and deleted. Delete is a soft delete (rule 22).
-- **Gateway (deploy):** Caddy becomes the single public entrypoint (rule 57). It routes `/api/core/...` and `/.well-known/...` to core and `/api/gentasks/v1/...` to the gentasks container, and it blocks core's internal routes. The Vite dev proxy now points at the gateway instead of core. **BREAKING (local setup):** `deploy/.env` and `web/.env` gain new required variables.
+- **Gateway (deploy):** nginx is the single public entrypoint (rule 57). It routes `/api/core/...` and `/.well-known/...` to core and `/api/gentasks/v1/...` to the gentasks container, and it blocks core's internal routes. The Vite dev proxy points at the gateway instead of core. **BREAKING (local setup):** `deploy/.env` and `web/.env` gain new required variables.
 - **CLI:** `genwork up`/`api` start the gateway and gentasks. They create the `gentasks` database role and schema idempotently and generate the module secret and the role password into `.env` on first run.
 - **Web:** a shared capabilities client, plus a new `web/src/app/gentasks/` with a boards list page and a board page. The board page supports dragging cards between columns, reordering columns, creating and editing tasks, managing labels, viewing archived tasks, and filtering by urgency, label, and assignee. A sidebar entry appears only while gentasks is enabled. The UI is in pt-BR and en.
 
@@ -61,7 +61,7 @@ _(none — `openspec/specs/` is still empty because `core-auth` has not been arc
 - Enabling, disabling, and uninstalling modules from the CLI, the full installer (`genwork install`), and pulling images (rule 64). For now gentasks is always part of the local stack.
 - Module health polling. Capabilities report registered, enabled modules, not live health.
 - An event bus and module events. Gentasks publishes and consumes nothing, and the open decision stays open.
-- Serving the built SPA and TLS from Caddy in production. That belongs to the installer change.
+- Serving the built SPA from the gateway in production. That belongs to the installer change.
 - Linking boards to core projects or workspaces, which do not exist yet.
 - Comments, attachments, subtasks, due dates, estimates, activity history, notifications, and real-time updates between browsers.
 - Custom label colors outside the palette, and per-board permissions. Permissions are instance-wide through roles.
@@ -69,9 +69,9 @@ _(none — `openspec/specs/` is still empty because `core-auth` has not been arc
 
 ## Impact
 
-- **Code:** new in core: `core/internal/{modules,capabilities}`, the `users` handler extended, and the token claims extended. New `sdk/go/`, `modules/gentasks/`, and `deploy/Caddyfile`. CLI stack commands. New in web: `web/src/shared/{datasource,domain}/capabilities.ts` and `web/src/app/gentasks/`.
+- **Code:** new in core: `core/internal/{modules,capabilities}`, the `users` handler extended, and the token claims extended. New `sdk/go/`, `modules/gentasks/`, and the generated gateway config. CLI stack commands. New in web: `web/src/shared/{datasource,domain}/capabilities.ts` and `web/src/app/gentasks/`.
 - **APIs:** `GET /api/core/v1/capabilities`, `GET /api/core/v1/users`, `GET /api/core/v1/users/{token}`, internal `PUT /internal/v1/modules/{id}`, and everything under `/api/gentasks/v1/`.
 - **Database:** core migrations for `modules`, a module owner on `permissions`, and the `core.user.read` seed. A new `gentasks` schema with `boards`, `columns`, `labels`, `tasks`, and `task_labels`, owned by a dedicated `gentasks` role.
-- **Dependencies:** Go: `github.com/Masterminds/semver/v3` in core and `sdk/go`, plus `gopkg.in/yaml.v3` and `golang-jwt` in `sdk/go`. Web: `@dnd-kit/core`, `@dnd-kit/sortable`, and shadcn components (dialog, textarea, alert-dialog). Deploy: the `caddy` image.
+- **Dependencies:** Go: `github.com/Masterminds/semver/v3` in core and `sdk/go`, plus `gopkg.in/yaml.v3` and `golang-jwt` in `sdk/go`. Web: `@dnd-kit/core`, `@dnd-kit/sortable`, and shadcn components (dialog, textarea, alert-dialog). Deploy: the `nginx:stable-alpine` image.
 - **Configuration:** `GENWORK_MODULE_SECRET`, `GATEWAY_PORT`, `CORE_UPSTREAM`, `GENTASKS_UPSTREAM`, `GENTASKS_DB_PASSWORD`, `GENTASKS_DATABASE_URL`, `CORE_INTERNAL_URL`, and `TRUSTED_PROXY_CIDRS` set to the compose network. `DEV_API_PROXY_TARGET` now points at the gateway.
 - **Build/CI:** new Makefile targets `lint-sdk`, `test-sdk`, `lint-gentasks`, `test-gentasks`, and `build-gentasks`, reached through `make lint`/`test`/`build` (rule 75).

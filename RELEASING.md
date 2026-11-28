@@ -44,6 +44,6 @@ make release-images RELEASE_PLATFORMS=linux/amd64 RELEASE_OUTPUT=--load GENWORK_
 | --- | --- |
 | `genwork_<v>_<os>_<arch>.tar.gz` | the `genwork` CLI for Linux and macOS (amd64, arm64) |
 | `genwork-mcp_<v>_<os>_<arch>.tar.gz` / `.zip` | the stdio MCP server for Linux, macOS, and Windows (amd64, arm64) |
-| `genwork-bundle_<v>.tar.gz` | `VERSION`, `deploy/docker-compose.yml`, `deploy/.env.example`, and every `modules/<id>/module.yaml` — what a server needs, laid out like the repository |
+| `genwork-bundle_<v>.tar.gz` | `VERSION`, `deploy/docker-compose.yml`, `deploy/.env.example`, `deploy/nginx-gateway.conf.template`, and every `modules/<id>/module.yaml` — what a server needs, laid out like the repository. Install and update rewrite the gateway file for the modules that server runs |
 | `install.sh` | installs that release on a server |
 | `checksums.txt` | the SHA-256 of every other asset; the installer and updates verify against it |

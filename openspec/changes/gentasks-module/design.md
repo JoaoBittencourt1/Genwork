@@ -4,7 +4,7 @@ Core (`core/`) has auth, users, roles with permissions seeded by migration, invi
 
 What does not exist yet: `modules/`, `sdk/`, a gateway, a module registry, a capabilities endpoint, an endpoint that lists users, and projects or workspaces. The web app proxies `/api` straight to core in development. The CLI runs `docker compose` against `deploy/docker-compose.yml` and fills `JWT_SIGNING_KEY` on first run.
 
-The gateway technology (Caddy) was chosen by the developer for this change. The event bus is still an open decision and nothing here needs it.
+The gateway is nginx. The event bus is still an open decision and nothing here needs it.
 
 Ports already in use: core `8484`, web dev `8485`, Mailpit `8486`, Postgres `5484`. This change adds gateway `8487`. Gentasks publishes no host port (rule 57).
 
@@ -139,19 +139,20 @@ Positions are dense zero-based integers per column (tasks) and per board (column
 
 `tasks.TaskService` depends on an `AssigneeVerifier` interface. The composition root wires `coreclient.UserDirectoryClient`, which forwards the caller's bearer token to `GET /api/core/v1/users/{token}` over `CORE_INTERNAL_URL` with a 3 s timeout. A `404` maps to a validation error, and a network error or `5xx` maps to `503 core_unavailable`. Tests use `coretest` (rule 25).
 
-### 11. Gateway (Caddy)
+### 11. Gateway (nginx)
 
-`deploy/Caddyfile`, with the upstreams from environment placeholders (rule 1):
+`deploy/nginx-gateway.conf.template`, with the upstreams from environment placeholders (rule 1):
 
 ```
-:{$GATEWAY_PORT}
-respond /internal/* 404
-reverse_proxy /api/core/* /.well-known/* {$CORE_UPSTREAM}
-reverse_proxy /api/gentasks/v1/* {$GENTASKS_UPSTREAM}
-respond 404
+listen ${GATEWAY_PORT}
+location /internal/ { return 404; }
+location /api/core/ { proxy_pass ${CORE_UPSTREAM}; }
+location /.well-known/ { proxy_pass ${CORE_UPSTREAM}; }
+location /api/gentasks/v1/ { proxy_pass ${GENTASKS_UPSTREAM}; }
+location /api/ { return 404; }
 ```
 
-Adding a module means adding a route line. The installer will generate this file later (rule 64). Caddy replaces any incoming `X-Forwarded-For` with the peer address by default. Core's `TRUSTED_PROXY_CIDRS` is set to the compose network subnet, which the compose file pins in `networks:` because a subnet is not an environment-specific secret. The Vite dev proxy target becomes `http://localhost:8487`.
+Adding a module means adding a route line. The installer generates this file (rule 64). nginx sets `X-Forwarded-For` to the peer address. Core's `TRUSTED_PROXY_CIDRS` trusts that header only from the gateway container. The Vite dev proxy target is `http://localhost:8487`.
 
 ### 12. CLI provisioning (rules 53, 64)
 
@@ -183,7 +184,7 @@ The Makefile gains `lint-sdk`, `test-sdk`, `lint-gentasks`, `test-gentasks` (nee
 
 - [Permissions in the token go stale for up to 15 minutes in modules] → Short token lifetime (rule 69). Documented in the spec. Introspection can be added later without changing module routes.
 - [One shared module secret: a compromised module could register as another] → Registration is reachable only on the internal network, and per-module secrets arrive with the installer. Noted in the installer change.
-- [Hand-written Caddyfile routes drift from `module.yaml` API prefixes] → A gentasks test asserts that the Caddyfile contains its `apiPrefix`. The installer will generate the file later.
+- [Hand-written gateway routes drift from `module.yaml` API prefixes] → The CLI renders the gateway config from each module's `apiPrefix`.
 - [Dense positions under a board row lock serialize all reorders on one board] → The work per transaction is small. Revisit if real boards show contention.
 - [Contract fixtures drift from core] → Core tests compare live responses with the fixture files, so drift fails core CI.
 - [`replace` directive ties gentasks to the in-repo SDK] → Intended for the monorepo. SDK tagging and versioned imports come with the first independent module release.

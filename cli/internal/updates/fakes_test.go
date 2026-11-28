@@ -22,10 +22,11 @@ var fixedNow = time.Date(2026, 10, 22, 13, 55, 0, 0, time.UTC)
 
 // installationFiles is a release installation of installedVersion with its configuration and module choice.
 var installationFiles = map[string]string{
-	"VERSION":                      installedVersion + "\n",
-	"deploy/docker-compose.yml":    "name: genwork\nservices: {}\n# " + installedVersion + "\n",
-	"deploy/.env.example":          "GATEWAY_PORT=8487\nPOSTGRES_USER=genwork\nPOSTGRES_DB=genwork\nGENWORK_MODULE_SECRET=\n",
-	"deploy/.env":                  "GATEWAY_PORT=8487\nPOSTGRES_USER=genwork\nPOSTGRES_DB=genwork\nGENWORK_MODULE_SECRET=kept-secret\n",
+	"VERSION":                   installedVersion + "\n",
+	"deploy/docker-compose.yml": "name: genwork\nservices: {}\n# " + installedVersion + "\n",
+	"deploy/.env.example":       "GATEWAY_PORT=8487\nPOSTGRES_USER=genwork\nPOSTGRES_DB=genwork\nGENWORK_MODULE_SECRET=\n",
+	"deploy/.env":               "GATEWAY_PORT=8487\nPOSTGRES_USER=genwork\nPOSTGRES_DB=genwork\nGENWORK_MODULE_SECRET=kept-secret\n",
+	// The previous gateway config. A successful update removes it; a rollback puts it back.
 	"deploy/Caddyfile":             ":8487 {}\n",
 	"deploy/genwork.yaml":          "modules:\n  - gentasks\n",
 	"modules/gentasks/module.yaml": "id: gentasks\ncore: \">=1.0.0\"\napiPrefix: /api/gentasks/v1\n",
