@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { usersFixture } from '@/test/gentasksFixtures'
-import { findAssignee } from './assignees'
+import { findAssignee, findTaskCreator } from './assignees'
 import { canClearColumnName, columnStatus, columnTitle, resolveColumnTitle, statusColorVariable } from './columnName'
 import { labelColorTranslationKey, labelColorVariable, urgencyColorVariable } from './labelPalette'
 import { gentasksAbilities } from './permissions'
@@ -60,5 +60,12 @@ describe('abilities and assignees', () => {
     expect(findAssignee(usersFixture, 'user-bruno')?.name).toBe('Bruno')
     expect(findAssignee(usersFixture, null)).toBeUndefined()
     expect(findAssignee(undefined, 'user-ana')).toBeUndefined()
+  })
+
+  it('finds task creators', () => {
+    expect(findTaskCreator(usersFixture, 'user-ana')?.name).toBe('Ana Souza')
+    expect(findTaskCreator(usersFixture, '')).toBeUndefined()
+    expect(findTaskCreator(usersFixture, 'user-missing')).toBeUndefined()
+    expect(findTaskCreator(undefined, 'user-ana')).toBeUndefined()
   })
 })
