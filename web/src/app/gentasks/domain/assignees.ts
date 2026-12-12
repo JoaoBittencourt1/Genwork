@@ -63,6 +63,11 @@ export function findAssignee(users: DirectoryUser[] | undefined, assigneeToken: 
   return users?.find((user) => user.token === assigneeToken)
 }
 
+export function findTaskCreator(users: DirectoryUser[] | undefined, createdBy: string): DirectoryUser | undefined {
+  if (!createdBy) return undefined
+  return users?.find((user) => user.token === createdBy)
+}
+
 // assignTask mirrors a task's new assignee on the board, so the card changes before the request answers.
 // Tasks it does not touch keep their identity, so their memoized cards do not render again.
 export function assignTask(view: BoardView, taskToken: string, assigneeToken: string | null): BoardView {

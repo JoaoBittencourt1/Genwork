@@ -5,7 +5,7 @@ import { memo } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { DirectoryUser } from '@/shared/datasource/users'
 import { cn } from '@/shared/lib/utils'
-import { canAssignFromCard, findAssignee } from '../domain/assignees'
+import { canAssignFromCard, findAssignee, findTaskCreator } from '../domain/assignees'
 import { taskDragId } from '../domain/dragAndDrop'
 import { haveSameContent } from '../domain/ordering'
 import { taskIdentifier } from '../domain/taskPrefix'
@@ -114,6 +114,10 @@ type TaskCardBodyProps = Omit<TaskCardProps, 'dragEnabled' | 'onOpen' | 'onAssig
 const TaskCardBody = memo(function TaskCardBody({ task, taskPrefix, users, avatarInMenu = false }: TaskCardBodyProps) {
   const { t, i18n } = useTranslation()
   const createdAt = shortDateFormat(i18n.language).format(new Date(task.createdAt))
+  const creator = findTaskCreator(users, task.createdBy)
+  const createdLabel = creator
+    ? t('gentasks.task.createdAtBy', { date: createdAt, name: creator.name })
+    : t('gentasks.task.createdAt', { date: createdAt })
 
   return (
     <>
@@ -139,7 +143,12 @@ const TaskCardBody = memo(function TaskCardBody({ task, taskPrefix, users, avata
           ))}
         </span>
       ) : null}
-      <span className="mt-1 text-xs text-muted-foreground">{t('gentasks.task.createdAt', { date: createdAt })}</span>
+      <span
+        title={createdLabel}
+        className={cn('mt-1 truncate text-xs text-muted-foreground', task.pullRequests.length > 0 && 'pr-16')}
+      >
+        {createdLabel}
+      </span>
     </>
   )
 })

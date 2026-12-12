@@ -4,6 +4,7 @@ import { useState, type FormEvent, type ReactNode } from 'react'
 import { useTranslation } from 'react-i18next'
 import { ConfirmDialog } from '@/shared/components/ConfirmDialog'
 import { ErrorAlert } from '@/shared/components/ErrorAlert'
+import { UserAvatar } from '@/shared/components/UserAvatar'
 import type { DirectoryUser } from '@/shared/datasource/users'
 import { useErrorMessage } from '@/shared/hooks/useErrorMessage'
 import { Button } from '@/shared/ui/button'
@@ -18,6 +19,7 @@ import { FieldError } from '@/shared/ui/field'
 import { Input } from '@/shared/ui/input'
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectSeparator, SelectTrigger, SelectValue } from '@/shared/ui/select'
 import { archiveTask, createTask, deleteTask, moveTask, updateTask } from '../datasource/tasksDatasource'
+import { findTaskCreator } from '../domain/assignees'
 import { resolveColumnTitle } from '../domain/columnName'
 import { toggleValue } from '../domain/filters'
 import type { GentasksAbilities } from '../domain/permissions'
@@ -143,6 +145,7 @@ function TaskForm({ board, mode, users, abilities, onClose }: TaskDialogProps & 
           assigneeError={assigneeError}
           pullRequests={mode.kind === 'edit' ? (findBoardTask(board, mode.task.token)?.pullRequests ?? []) : []}
           taskToken={mode.kind === 'edit' ? mode.task.token : null}
+          createdBy={mode.kind === 'edit' ? mode.task.createdBy : null}
           onChange={setDraft}
         />
       </div>
@@ -194,14 +197,26 @@ type TaskPropertiesProps = {
   assigneeError: string | undefined
   pullRequests: TaskPullRequest[]
   taskToken: string | null
+  createdBy: string | null
   onChange: (draft: TaskDraft) => void
 }
 
-function TaskProperties({ board, draft, users, readOnly, assigneeError, pullRequests, taskToken, onChange }: TaskPropertiesProps) {
+function TaskProperties({
+  board,
+  draft,
+  users,
+  readOnly,
+  assigneeError,
+  pullRequests,
+  taskToken,
+  createdBy,
+  onChange,
+}: TaskPropertiesProps) {
   const { t } = useTranslation()
   const selectedLabels = board.labels.filter((label) => draft.labelTokens.includes(label.token))
   const groups = useAssigneeGroups(users ?? [], draft.assigneeToken)
   const botsLabel = useBotsGroupLabel()
+  const creator = createdBy ? findTaskCreator(users, createdBy) : undefined
 
   return (
     <aside className="flex flex-col gap-1 border-t bg-muted/30 p-4 md:border-t-0 md:border-l">
@@ -299,6 +314,14 @@ function TaskProperties({ board, draft, users, readOnly, assigneeError, pullRequ
           </DropdownMenuContent>
         </DropdownMenu>
       </Property>
+      {creator ? (
+        <Property label={t('gentasks.task.createdBy')}>
+          <span className="flex min-w-0 items-center gap-2 px-2 py-1 text-sm">
+            <UserAvatar name={creator.name} avatarColor={creator.avatarColor} className="size-5 text-[9px]" />
+            <span className="truncate">{creator.name}</span>
+          </span>
+        </Property>
+      ) : null}
       {pullRequests.length > 0 ? <TaskPullRequestList pullRequests={pullRequests} /> : null}
     </aside>
   )

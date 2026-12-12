@@ -408,6 +408,8 @@
       "properties": "Properties",
       "status": "Status",
       "createdAt": "Created {{date}}",
+      "createdAtBy": "Created {{date}} by {{name}}",
+      "createdBy": "Created by",
       "botsGroup": "Bots"
     },
     "labels": {
