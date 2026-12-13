@@ -100,13 +100,13 @@ export function AppSidebar() {
   ] as const
 
   return (
-    <Sidebar collapsible="icon" mobileTitle={t('app.navigation')}>
+    <Sidebar variant="inset" collapsible="icon" mobileTitle={t('app.navigation')}>
       <SidebarHeader>
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton size="lg" asChild>
               <Link to="/" onClick={() => setOpenMobile(false)}>
-                <img src="/icon-180.png" alt="" className="size-8" />
+                <img src="/logo.svg" alt="" className="size-6" />
                 <span className="truncate font-semibold">{instanceName}</span>
               </Link>
             </SidebarMenuButton>
@@ -121,7 +121,12 @@ export function AppSidebar() {
                 .filter((entry) => entry.visible)
                 .map((entry) => (
                   <SidebarMenuItem key={entry.to}>
-                    <SidebarMenuButton asChild tooltip={entry.label} isActive={Boolean(matchRoute({ to: entry.to, fuzzy: entry.matchesNested }))}>
+                    <SidebarMenuButton
+                      asChild
+                      tooltip={entry.label}
+                      isActive={Boolean(matchRoute({ to: entry.to, fuzzy: entry.matchesNested }))}
+                      className="text-muted-foreground data-[active=true]:bg-background data-[active=true]:text-foreground data-[active=true]:shadow-xs data-[active=true]:ring-1 data-[active=true]:ring-sidebar-border data-[active=true]:[&>svg]:text-primary"
+                    >
                       <Link to={entry.to} onClick={() => setOpenMobile(false)}>
                         <entry.icon />
                         <span>{entry.label}</span>

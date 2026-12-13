@@ -43,7 +43,7 @@ export function InviteTable({ onDelivered }: { onDelivered: (delivery: InviteDel
   return (
     <div className="flex flex-col gap-3">
       <ErrorAlert error={resend.error ?? revoke.error} />
-      <div className="rounded-lg border">
+      <div className="overflow-hidden rounded-xl border bg-card shadow-xs">
         <Table>
           <TableHeader>
             <TableRow>
