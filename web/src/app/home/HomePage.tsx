@@ -44,9 +44,9 @@ export function HomePage() {
       <PageHeader>
         <h1 className="font-medium">{t('app.nav.home')}</h1>
       </PageHeader>
-      <PageContent className="space-y-6">
+      <PageContent className="max-w-3xl space-y-8">
         <section className="space-y-2">
-          <h2 className="text-2xl font-semibold tracking-tight">{t('home.greeting', { name: state.me.name })}</h2>
+          <h2 className="text-[28px] leading-[34px] font-semibold tracking-tight">{t('home.greeting', { name: state.me.name })}</h2>
           <p className="text-muted-foreground">{t('home.description', { email: state.me.email, role: state.me.role.name })}</p>
         </section>
         {can(PERMISSIONS.systemUpdate) ? <UpdateCard /> : null}

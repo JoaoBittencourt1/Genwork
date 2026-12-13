@@ -54,7 +54,7 @@ export function MemberTable({ viewer }: { viewer: MemberViewer }) {
   return (
     <div className="flex flex-col gap-3">
       <ErrorAlert error={update.error ?? remove.error} />
-      <div className="rounded-lg border">
+      <div className="overflow-hidden rounded-xl border bg-card shadow-xs">
         <Table>
           <TableHeader>
             <TableRow>

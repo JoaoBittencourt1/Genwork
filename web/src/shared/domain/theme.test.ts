@@ -14,9 +14,9 @@ describe('toTheme', () => {
   it.each([
     ['dark', 'dark'],
     ['light', 'light'],
-    ['sepia', 'dark'],
-    ['', 'dark'],
-    [null, 'dark'],
+    ['sepia', 'light'],
+    ['', 'light'],
+    [null, 'light'],
   ])('maps %s to %s', (stored, expected) => {
     expect(toTheme(stored)).toBe(expected)
   })
@@ -31,19 +31,19 @@ describe('toggleTheme', () => {
 
 describe('theme storage', () => {
   it('reads back what was stored', () => {
-    storeTheme(window.localStorage, 'light')
-    expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('light')
-    expect(readStoredTheme(window.localStorage)).toBe('light')
+    storeTheme(window.localStorage, 'dark')
+    expect(window.localStorage.getItem(THEME_STORAGE_KEY)).toBe('dark')
+    expect(readStoredTheme(window.localStorage)).toBe('dark')
     window.localStorage.removeItem(THEME_STORAGE_KEY)
   })
 
-  it('falls back to dark when nothing is stored', () => {
-    expect(readStoredTheme(window.localStorage)).toBe('dark')
+  it('falls back to light when nothing is stored', () => {
+    expect(readStoredTheme(window.localStorage)).toBe('light')
   })
 
   it('survives a browser that refuses storage', () => {
-    expect(readStoredTheme(refusingStorage)).toBe('dark')
-    expect(() => storeTheme(refusingStorage, 'light')).not.toThrow()
+    expect(readStoredTheme(refusingStorage)).toBe('light')
+    expect(() => storeTheme(refusingStorage, 'dark')).not.toThrow()
   })
 })
 
