@@ -192,3 +192,49 @@ func TestLoadHTTPServerConfigNeedsEveryAddress(t *testing.T) {
 		t.Errorf("error = %v", err)
 	}
 }
+
+func TestIdleSessionExpiresWithoutDeleteAndClientCanReconnect(t *testing.T) {
+	const timeout = 100 * time.Millisecond
+	fixture := newRemoteFixtureWithSessionTimeout(t, timeout)
+	token := "Bearer " + fixture.core.MintAccessToken(t, "usr_admin")
+
+	initResponse := postInitialize(t, fixture, token)
+	if initResponse.StatusCode != http.StatusOK {
+		t.Fatalf("initialize status = %d", initResponse.StatusCode)
+	}
+	abandonedSessionID := initResponse.Header.Get("Mcp-Session-Id")
+	if abandonedSessionID == "" {
+		t.Fatal("the server must assign a session id")
+	}
+
+	// Wait past the idle timeout without sending DELETE or POST (POST resets the SDK timer).
+	time.Sleep(timeout * 3)
+
+	body := `{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}`
+	request, err := http.NewRequest(http.MethodPost, fixture.server.URL+"/mcp", strings.NewReader(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	request.Header.Set("Content-Type", "application/json")
+	request.Header.Set("Accept", "application/json, text/event-stream")
+	request.Header.Set("Mcp-Session-Id", abandonedSessionID)
+	request.Header.Set("Authorization", token)
+	response, err := http.DefaultClient.Do(request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	response.Body.Close()
+	if response.StatusCode != http.StatusNotFound {
+		t.Fatalf("abandoned session status = %d, want %d", response.StatusCode, http.StatusNotFound)
+	}
+
+	// A client whose session expired can reconnect cleanly and use its tools.
+	reconnected := fixture.connect(t, nil)
+	if reconnected.ID() == "" || reconnected.ID() == abandonedSessionID {
+		t.Fatalf("reconnected session id = %q (previous %q)", reconnected.ID(), abandonedSessionID)
+	}
+	names := toolsettest.ListToolNames(t, reconnected)
+	if !slices.Contains(names, "core_get_me") {
+		t.Errorf("reconnected tools = %v", names)
+	}
+}

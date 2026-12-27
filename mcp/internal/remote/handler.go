@@ -12,15 +12,19 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/oauthex"
 )
 
-const scope = "genwork"
+const (
+	scope                 = "genwork"
+	DefaultSessionTimeout = 30 * time.Minute
+)
 
 type HandlerDependencies struct {
 	Version    string
 	HTTPClient *http.Client
 	// Toolsets lists the tools this server knows, as the stdio server does.
-	Toolsets     func(api platform.APIRequester) []toolset.Toolset
-	SyncInterval time.Duration
-	Now          func() time.Time
+	Toolsets       func(api platform.APIRequester) []toolset.Toolset
+	SyncInterval   time.Duration
+	SessionTimeout time.Duration
+	Now            func() time.Time
 }
 
 // NewHandler serves /mcp behind bearer authentication, plus the RFC 9728 metadata that tells clients which
@@ -37,8 +41,14 @@ func NewHandler(config HTTPServerConfig, dependencies HandlerDependencies) http.
 	verifier := tokens.NewTokenVerifier(tokens.TokenVerifierConfig{
 		JWKSURL: config.CoreInternalURL + "/api/core/v1/auth/jwks", Issuer: config.PublicURL, HTTPClient: dependencies.HTTPClient,
 	})
+	sessionTimeout := dependencies.SessionTimeout
+	if sessionTimeout <= 0 {
+		sessionTimeout = DefaultSessionTimeout
+	}
 	factory := sessionServerFactory{dependencies: dependencies, gatewayURL: config.GatewayInternalURL}
-	sessions := mcp.NewStreamableHTTPHandler(factory.newSessionServer, &mcp.StreamableHTTPOptions{})
+	sessions := mcp.NewStreamableHTTPHandler(factory.newSessionServer, &mcp.StreamableHTTPOptions{
+		SessionTimeout: sessionTimeout,
+	})
 	requireToken := auth.RequireBearerToken(verifyBearerToken(verifier), &auth.RequireBearerTokenOptions{ResourceMetadataURL: resourceMetadataURL})
 
 	mux := http.NewServeMux()

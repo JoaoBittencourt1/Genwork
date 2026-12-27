@@ -143,6 +143,8 @@ services:
     image: ${GENWORK_IMAGE_REGISTRY:?set it in deploy/.env}/genwork-mcp:${GENWORK_VERSION:?run compose through genwork}
     command: ["serve-http"]
     env_file: .env
+    mem_limit: 256m
+    restart: unless-stopped
     depends_on:
       core:
         condition: service_started

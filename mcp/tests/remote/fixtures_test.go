@@ -47,13 +47,18 @@ type remoteFixture struct {
 
 func newRemoteFixture(t *testing.T) *remoteFixture {
 	t.Helper()
+	return newRemoteFixtureWithSessionTimeout(t, 0)
+}
+
+func newRemoteFixtureWithSessionTimeout(t *testing.T, sessionTimeout time.Duration) *remoteFixture {
+	t.Helper()
 	fixture := &remoteFixture{core: coretest.NewFakeCore(t), api: apitest.NewFakeAPI(t), clock: &manualClock{current: time.Now()}}
 	fixture.api.RespondWithFixture(t, http.MethodGet, "/api/core/v1/capabilities", http.StatusOK, "capabilities_with_gentasks.json")
 	fixture.api.RespondWithFixture(t, http.MethodGet, "/api/core/v1/me", http.StatusOK, "me_admin.json")
 	handler := remote.NewHandler(remote.HTTPServerConfig{
 		PublicURL: coretest.Issuer, CoreInternalURL: fixture.core.URL(), GatewayInternalURL: fixture.api.URL(),
 	}, remote.HandlerDependencies{
-		Version: "test", HTTPClient: http.DefaultClient, Toolsets: command.Toolsets, SyncInterval: syncInterval, Now: fixture.clock.Now,
+		Version: "test", HTTPClient: http.DefaultClient, Toolsets: command.Toolsets, SyncInterval: syncInterval, SessionTimeout: sessionTimeout, Now: fixture.clock.Now,
 	})
 	fixture.server = httptest.NewServer(handler)
 	t.Cleanup(fixture.server.Close)
