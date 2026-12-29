@@ -22,6 +22,7 @@ services:
   postgres:
     image: postgres:17-alpine
     env_file: .env
+    restart: unless-stopped
     volumes:
       - postgres-data:/var/lib/postgresql/data
     ports:
@@ -43,6 +44,7 @@ services:
   core:
     <<: *core
     command: ["serve"]
+    restart: unless-stopped
     ports:
       - "127.0.0.1:${CORE_PORT}:${CORE_PORT}"
     depends_on:
@@ -52,6 +54,7 @@ services:
   core-worker:
     <<: *core
     command: ["worker"]
+    restart: unless-stopped
     depends_on:
       core-migrate:
         condition: service_completed_successfully
@@ -72,6 +75,7 @@ services:
     <<: *gentasks
     profiles: ["gentasks"]
     command: ["serve"]
+    restart: unless-stopped
     depends_on:
       gentasks-migrate:
         condition: service_completed_successfully
@@ -93,6 +97,7 @@ services:
     <<: *genagents
     profiles: ["genagents"]
     command: ["serve"]
+    restart: unless-stopped
     depends_on:
       genagents-migrate:
         condition: service_completed_successfully
@@ -112,6 +117,7 @@ services:
     <<: *genmonitor
     profiles: ["genmonitor"]
     command: ["serve"]
+    restart: unless-stopped
     volumes:
       - /proc:/host/proc:ro
       - /:/host/root:ro
@@ -126,6 +132,7 @@ services:
   gateway:
     image: ${GENWORK_IMAGE_REGISTRY:?set it in deploy/.env}/genwork-gateway:${GENWORK_VERSION:?run compose through genwork}
     env_file: .env
+    restart: unless-stopped
     volumes:
       - ./nginx-gateway.conf.template:/etc/nginx/templates/gateway.conf.template:ro
     ports:
