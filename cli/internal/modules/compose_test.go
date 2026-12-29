@@ -13,6 +13,7 @@ type composeService struct {
 	Image       string            `yaml:"image"`
 	Build       *composeBuild     `yaml:"build"`
 	Profiles    []string          `yaml:"profiles"`
+	Restart     string            `yaml:"restart"`
 	DependsOn   map[string]any    `yaml:"depends_on"`
 	Volumes     []string          `yaml:"volumes"`
 	Environment map[string]string `yaml:"environment"`
@@ -102,6 +103,21 @@ func TestBaseComposeFileRunsPublishedImagesOnly(t *testing.T) {
 	gateway := compose.Services["gateway"]
 	if !slices.Contains(gateway.Volumes, "./nginx-gateway.conf.template:/etc/nginx/templates/gateway.conf.template:ro") {
 		t.Errorf("gateway volumes = %v", gateway.Volumes)
+	}
+}
+
+// Long-running services must come back after a host reboot or Docker restart; one-shot migrations never restart.
+func TestBaseComposeFileRestartsLongRunningServices(t *testing.T) {
+	compose := readComposeFile(t, "../../../deploy/docker-compose.yml")
+
+	for name, service := range compose.Services {
+		want := "unless-stopped"
+		if strings.HasSuffix(name, "-migrate") {
+			want = "no"
+		}
+		if service.Restart != want {
+			t.Errorf("service %q restart = %q, want %q", name, service.Restart, want)
+		}
 	}
 }
 
